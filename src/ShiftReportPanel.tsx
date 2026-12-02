@@ -17,6 +17,10 @@ import {
   type StationEquipmentRow,
 } from './shiftReport'
 import {
+  plainToRichHtml,
+  SHIFT_RICH_DEFAULT_REMINDER_STYLE,
+} from './shiftRichText'
+import {
   blobToUint8Array,
   buildShiftReportDocx,
   shiftReportFileName,
@@ -105,6 +109,39 @@ function isOtherSectionEditing(
   section: Exclude<EditSection, null>,
 ): boolean {
   return editSection != null && editSection !== section
+}
+
+type MissedScanReason = 'rain' | 'late_exit' | 'other'
+
+const MISSED_SCAN_HOURS = Array.from({ length: 24 }, (_, hour) => hour)
+
+function formatMissedScanHour(hour: number): string {
+  return `${String(hour).padStart(2, '0')}:00`
+}
+
+function buildMissedScanReminder(
+  hours: number[],
+  reason: MissedScanReason,
+  customReason = '',
+): string {
+  const sorted = [...hours].sort((a, b) => a - b)
+  const labels = sorted.map(formatMissedScanHour)
+  const hoursText =
+    labels.length === 1
+      ? `בשעה ${labels[0]}`
+      : labels.length === 2
+        ? `בשעות ${labels[0]} ו-${labels[1]}`
+        : `בשעות ${labels.slice(0, -1).join(', ')} ו-${labels[labels.length - 1]}`
+  const custom = customReason.trim()
+  const reasonText =
+    reason === 'rain'
+      ? 'בגלל גשם'
+      : reason === 'late_exit'
+        ? 'בגלל שהעובדים יצאו מאוחר'
+        : custom
+          ? `בגלל ${custom}`
+          : ''
+  return `לא הייתה סריקה ${hoursText}${reasonText ? ` ${reasonText}` : ''}.`
 }
 
 function RichLinesView({
@@ -289,6 +326,11 @@ export default function ShiftReportPanel({
     textsToSectionDraft(normalizeShiftReportTexts(textsProp)),
   )
   const [editorKey, setEditorKey] = useState(0)
+  const [showMissedScanModal, setShowMissedScanModal] = useState(false)
+  const [missedScanReason, setMissedScanReason] =
+    useState<MissedScanReason>('rain')
+  const [missedScanCustomReason, setMissedScanCustomReason] = useState('')
+  const [missedScanHours, setMissedScanHours] = useState<number[]>([])
   const saveTimer = useRef<number | null>(null)
   const suppressDebounceRef = useRef(false)
   const onChangeRef = useRef(onChange)
@@ -744,6 +786,60 @@ export default function ShiftReportPanel({
     onTextsChange?.(nextTexts)
     onToast?.('התזכורות עודכנו')
     setEditSection(null)
+  }
+
+  function openMissedScanModal() {
+    setMissedScanReason('rain')
+    setMissedScanCustomReason('')
+    setMissedScanHours([])
+    setShowMissedScanModal(true)
+  }
+
+  function toggleMissedScanHour(hour: number) {
+    setMissedScanHours((prev) =>
+      prev.includes(hour)
+        ? prev.filter((h) => h !== hour)
+        : [...prev, hour].sort((a, b) => a - b),
+    )
+  }
+
+  function addMissedScanReminder() {
+    if (missedScanHours.length === 0) {
+      onToast?.('בחרו לפחות שעה אחת')
+      return
+    }
+    if (
+      missedScanReason === 'other' &&
+      !missedScanCustomReason.trim()
+    ) {
+      onToast?.('כתבו את הסיבה האחרת')
+      return
+    }
+    const line = plainToRichHtml(
+      buildMissedScanReminder(
+        missedScanHours,
+        missedScanReason,
+        missedScanCustomReason,
+      ),
+      SHIFT_RICH_DEFAULT_REMINDER_STYLE,
+    )
+    if (editSection === 'reminders') {
+      setDraft((prev) => ({
+        ...prev,
+        reminders: [...prev.reminders, line],
+      }))
+    } else {
+      const nextTexts = normalizeShiftReportTexts({
+        ...texts,
+        reminders: [...texts.reminders, line],
+      })
+      setTexts(nextTexts)
+      onTextsChange?.(nextTexts)
+    }
+    setShowMissedScanModal(false)
+    setMissedScanHours([])
+    setMissedScanCustomReason('')
+    onToast?.('נוספה תזכורת על סריקה חסרה')
   }
 
   function saveFaults() {
@@ -1333,6 +1429,16 @@ export default function ShiftReportPanel({
         ) : (
           <RichLinesView lines={texts.reminders} className="shift-reminders" />
         )}
+        <div className="shift-missed-scan-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={openMissedScanModal}
+            disabled={isOtherSectionEditing(editSection, 'reminders')}
+          >
+            הוספת «לא הייתה סריקה…»
+          </button>
+        </div>
       </section>
 
       <section
@@ -1759,6 +1865,130 @@ export default function ShiftReportPanel({
       </section>
         </div>
       </div>
+
+      {showMissedScanModal
+        ? createPortal(
+            <div
+              className="modal-backdrop"
+              onClick={() => setShowMissedScanModal(false)}
+            >
+              <div
+                className="modal modal-missed-scan"
+                onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="missed-scan-title"
+              >
+                <h3 id="missed-scan-title">סריקה חסרה</h3>
+                <p className="settings-note" style={{ marginBottom: 12 }}>
+                  בחרו סיבה ושעות — תתווסף שורה לתזכורות.
+                </p>
+                <div className="field">
+                  <label>סיבה</label>
+                  <div className="type-toggle missed-scan-reason-toggle">
+                    <button
+                      type="button"
+                      className={`type-toggle-btn ${
+                        missedScanReason === 'rain' ? 'active' : ''
+                      }`}
+                      onClick={() => setMissedScanReason('rain')}
+                    >
+                      גשם
+                    </button>
+                    <button
+                      type="button"
+                      className={`type-toggle-btn ${
+                        missedScanReason === 'late_exit' ? 'active' : ''
+                      }`}
+                      onClick={() => setMissedScanReason('late_exit')}
+                    >
+                      יצאו מאוחר
+                    </button>
+                    <button
+                      type="button"
+                      className={`type-toggle-btn ${
+                        missedScanReason === 'other' ? 'active' : ''
+                      }`}
+                      onClick={() => setMissedScanReason('other')}
+                    >
+                      סיבה אחרת
+                    </button>
+                  </div>
+                  {missedScanReason === 'other' ? (
+                    <input
+                      className="missed-scan-other-input"
+                      value={missedScanCustomReason}
+                      onChange={(e) => setMissedScanCustomReason(e.target.value)}
+                      placeholder="למשל: תקלת מערכת / חסימת כביש…"
+                      dir="rtl"
+                      autoFocus
+                    />
+                  ) : null}
+                </div>
+                <div className="field">
+                  <label>שעות</label>
+                  <div className="missed-scan-hours" role="group" aria-label="שעות">
+                    {MISSED_SCAN_HOURS.map((hour) => {
+                      const active = missedScanHours.includes(hour)
+                      return (
+                        <button
+                          key={hour}
+                          type="button"
+                          className={`missed-scan-hour-chip ${
+                            active ? 'active' : ''
+                          }`}
+                          onClick={() => toggleMissedScanHour(hour)}
+                        >
+                          {formatMissedScanHour(hour)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+                {missedScanHours.length > 0 &&
+                (missedScanReason !== 'other' ||
+                  missedScanCustomReason.trim()) ? (
+                  <p className="missed-scan-preview" dir="rtl">
+                    {buildMissedScanReminder(
+                      missedScanHours,
+                      missedScanReason,
+                      missedScanCustomReason,
+                    )}
+                  </p>
+                ) : (
+                  <p className="settings-note">
+                    {missedScanHours.length === 0
+                      ? 'עדיין לא נבחרו שעות.'
+                      : 'כתבו את הסיבה האחרת.'}
+                  </p>
+                )}
+                <div className="modal-actions">
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => setShowMissedScanModal(false)}
+                  >
+                    ביטול
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ width: 'auto' }}
+                    onClick={addMissedScanReminder}
+                    disabled={
+                      missedScanHours.length === 0 ||
+                      (missedScanReason === 'other' &&
+                        !missedScanCustomReason.trim())
+                    }
+                  >
+                    הוספה לתזכורות
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
 
       {showPreview
         ? createPortal(
