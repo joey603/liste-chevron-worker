@@ -16,10 +16,7 @@ import {
   type ShiftStationTemplateItem,
   type StationEquipmentRow,
 } from './shiftReport'
-import {
-  plainToRichHtml,
-  SHIFT_RICH_DEFAULT_REMINDER_STYLE,
-} from './shiftRichText'
+import { escapeHtml } from './shiftRichText'
 import {
   blobToUint8Array,
   buildShiftReportDocx,
@@ -119,7 +116,14 @@ function formatMissedScanHour(hour: number): string {
   return `${String(hour).padStart(2, '0')}:00`
 }
 
-function buildMissedScanReminder(
+function formatMissedScanDate(date: string): string {
+  const trimmed = date.trim()
+  if (!trimmed) return ''
+  return trimmed.replace(/\./g, '/')
+}
+
+function buildMissedScanReminderText(
+  date: string,
   hours: number[],
   reason: MissedScanReason,
   customReason = '',
@@ -141,7 +145,20 @@ function buildMissedScanReminder(
         : custom
           ? `בגלל ${custom}`
           : ''
-  return `לא הייתה סריקה ${hoursText}${reasonText ? ` ${reasonText}` : ''}.`
+  const body = `לא הייתה סריקה ${hoursText}${reasonText ? ` ${reasonText}` : ''}.`
+  const day = formatMissedScanDate(date)
+  return day ? `${day} : ${body}` : body
+}
+
+/** Date + phrase, surlignage jaune (comme mark jaune du דוח). */
+function buildMissedScanReminderHtml(
+  date: string,
+  hours: number[],
+  reason: MissedScanReason,
+  customReason = '',
+): string {
+  const text = buildMissedScanReminderText(date, hours, reason, customReason)
+  return `<mark style="background-color:#ffff00;color:#ff0000;font-weight:700">${escapeHtml(text)}</mark>`
 }
 
 function RichLinesView({
@@ -815,13 +832,11 @@ export default function ShiftReportPanel({
       onToast?.('כתבו את הסיבה האחרת')
       return
     }
-    const line = plainToRichHtml(
-      buildMissedScanReminder(
-        missedScanHours,
-        missedScanReason,
-        missedScanCustomReason,
-      ),
-      SHIFT_RICH_DEFAULT_REMINDER_STYLE,
+    const line = buildMissedScanReminderHtml(
+      report.date,
+      missedScanHours,
+      missedScanReason,
+      missedScanCustomReason,
     )
     if (editSection === 'reminders') {
       setDraft((prev) => ({
@@ -1948,13 +1963,18 @@ export default function ShiftReportPanel({
                 {missedScanHours.length > 0 &&
                 (missedScanReason !== 'other' ||
                   missedScanCustomReason.trim()) ? (
-                  <p className="missed-scan-preview" dir="rtl">
-                    {buildMissedScanReminder(
-                      missedScanHours,
-                      missedScanReason,
-                      missedScanCustomReason,
-                    )}
-                  </p>
+                  <p
+                    className="missed-scan-preview"
+                    dir="rtl"
+                    dangerouslySetInnerHTML={{
+                      __html: buildMissedScanReminderHtml(
+                        report.date,
+                        missedScanHours,
+                        missedScanReason,
+                        missedScanCustomReason,
+                      ),
+                    }}
+                  />
                 ) : (
                   <p className="settings-note">
                     {missedScanHours.length === 0
