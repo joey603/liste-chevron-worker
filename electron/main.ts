@@ -674,6 +674,8 @@ type AppSettings = {
   shiftReportSmtpPass?: string
   absenceWatchPhone?: string
   absenceWatchWorkerId?: string
+  absenceWatchFirstName?: string
+  absenceWatchLastName?: string
   absenceWatchEnabled?: boolean
   telegramBotToken?: string
   telegramChatId?: string
@@ -861,6 +863,38 @@ function normalizeEmergencyPhones(
   return unique
 }
 
+function watchNameKey(firstName: string, lastName: string): string {
+  const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+  return `${norm(firstName)}|${norm(lastName)}`
+}
+
+function rebindAbsenceWatch(workers: Worker[], settings: AppSettings): AppSettings {
+  const id = settings.absenceWatchWorkerId?.trim() ?? ''
+  const byId = id ? workers.find((w) => w.id === id) : undefined
+  if (byId) {
+    return {
+      ...settings,
+      absenceWatchWorkerId: byId.id,
+      absenceWatchFirstName: byId.firstName,
+      absenceWatchLastName: byId.lastName,
+    }
+  }
+  const first = settings.absenceWatchFirstName?.trim() ?? ''
+  const last = settings.absenceWatchLastName?.trim() ?? ''
+  if (!first && !last) return settings
+  const key = watchNameKey(first, last)
+  const byName = workers.find(
+    (w) => watchNameKey(w.firstName, w.lastName) === key,
+  )
+  if (!byName) return settings
+  return {
+    ...settings,
+    absenceWatchWorkerId: byName.id,
+    absenceWatchFirstName: byName.firstName,
+    absenceWatchLastName: byName.lastName,
+  }
+}
+
 function normalize(raw: Partial<AppData>): AppData {
   const now = Date.now()
   const workers = (Array.isArray(raw.workers) ? raw.workers : [])
@@ -994,6 +1028,14 @@ function normalize(raw: Partial<AppData>): AppData {
       typeof raw.settings?.absenceWatchWorkerId === 'string'
         ? raw.settings.absenceWatchWorkerId.trim()
         : '',
+    absenceWatchFirstName:
+      typeof raw.settings?.absenceWatchFirstName === 'string'
+        ? raw.settings.absenceWatchFirstName.trim()
+        : '',
+    absenceWatchLastName:
+      typeof raw.settings?.absenceWatchLastName === 'string'
+        ? raw.settings.absenceWatchLastName.trim()
+        : '',
     absenceWatchEnabled: raw.settings?.absenceWatchEnabled === true,
     telegramBotToken:
       typeof raw.settings?.telegramBotToken === 'string'
@@ -1038,7 +1080,7 @@ function normalize(raw: Partial<AppData>): AppData {
   }
 
   return {
-    settings,
+    settings: rebindAbsenceWatch(workers, settings),
     workers,
     cardlessPeople,
     people: Array.isArray(raw.people)

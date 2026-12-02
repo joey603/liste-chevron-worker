@@ -143,6 +143,9 @@ export type AppSettings = {
   shiftReportSmtpPass?: string
   /** מזהה העובד למעקב נוכחות (לא שולחים עליו התראות) */
   absenceWatchWorkerId?: string
+  /** Nom figé : retrouve la personne si la sync lui donne un nouvel id */
+  absenceWatchFirstName?: string
+  absenceWatchLastName?: string
   /** שליחה אוטומטית של כניסה/יציאה ב־Telegram */
   absenceWatchEnabled?: boolean
   /** Token BotFather (API officielle Telegram) */
@@ -656,6 +659,41 @@ export function isAnonymousVisitor(person: PersonEntry): boolean {
   )
 }
 
+function absenceWatchNameKey(firstName: string, lastName: string): string {
+  const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ')
+  return `${norm(firstName)}|${norm(lastName)}`
+}
+
+/** Si l’id a changé (sync), rattache le suivi à la personne du même nom. */
+export function rebindAbsenceWatchWorker<
+  T extends { id: string; firstName: string; lastName: string },
+>(workers: T[], settings: AppSettings): AppSettings {
+  const id = settings.absenceWatchWorkerId?.trim() ?? ''
+  const byId = id ? workers.find((w) => w.id === id) : undefined
+  if (byId) {
+    return {
+      ...settings,
+      absenceWatchWorkerId: byId.id,
+      absenceWatchFirstName: byId.firstName,
+      absenceWatchLastName: byId.lastName,
+    }
+  }
+  const first = settings.absenceWatchFirstName?.trim() ?? ''
+  const last = settings.absenceWatchLastName?.trim() ?? ''
+  if (!first && !last) return settings
+  const key = absenceWatchNameKey(first, last)
+  const byName = workers.find(
+    (w) => absenceWatchNameKey(w.firstName, w.lastName) === key,
+  )
+  if (!byName) return settings
+  return {
+    ...settings,
+    absenceWatchWorkerId: byName.id,
+    absenceWatchFirstName: byName.firstName,
+    absenceWatchLastName: byName.lastName,
+  }
+}
+
 export function shouldNotifyAbsenceWatch(
   data: AppData,
   person?: PersonEntry,
@@ -665,6 +703,16 @@ export function shouldNotifyAbsenceWatch(
   if (person && isAnonymousVisitor(person)) return false
   const workerId = data.settings.absenceWatchWorkerId?.trim() ?? ''
   if (workerId && person?.workerId && person.workerId === workerId) return false
+  const first = data.settings.absenceWatchFirstName?.trim() ?? ''
+  const last = data.settings.absenceWatchLastName?.trim() ?? ''
+  if (
+    person &&
+    (first || last) &&
+    absenceWatchNameKey(person.firstName, person.lastName) ===
+      absenceWatchNameKey(first, last)
+  ) {
+    return false
+  }
   return true
 }
 
@@ -1045,6 +1093,14 @@ export function normalizeData(raw: Partial<AppData> | null | undefined): AppData
       typeof rawSettings?.absenceWatchWorkerId === 'string'
         ? rawSettings.absenceWatchWorkerId.trim()
         : '',
+    absenceWatchFirstName:
+      typeof rawSettings?.absenceWatchFirstName === 'string'
+        ? rawSettings.absenceWatchFirstName.trim()
+        : '',
+    absenceWatchLastName:
+      typeof rawSettings?.absenceWatchLastName === 'string'
+        ? rawSettings.absenceWatchLastName.trim()
+        : '',
     absenceWatchEnabled: rawSettings?.absenceWatchEnabled === true,
     telegramBotToken:
       typeof rawSettings?.telegramBotToken === 'string'
@@ -1209,7 +1265,7 @@ export function normalizeData(raw: Partial<AppData> | null | undefined): AppData
       typeof g?.addedAt === 'string' ? g.addedAt : new Date().toISOString(),
   }))
   return purgeExpiredWorkers({
-    settings,
+    settings: rebindAbsenceWatchWorker(workers, settings),
     workers,
     cardlessPeople,
     people,

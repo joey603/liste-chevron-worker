@@ -4558,8 +4558,14 @@ export default function App() {
                   <select
                     value={data.settings.absenceWatchWorkerId ?? ''}
                     onChange={(e) => {
+                      const absenceWatchWorkerId = e.target.value
+                      const worker = data.workers.find(
+                        (w) => w.id === absenceWatchWorkerId,
+                      )
                       void patchSettings({
-                        absenceWatchWorkerId: e.target.value,
+                        absenceWatchWorkerId,
+                        absenceWatchFirstName: worker?.firstName ?? '',
+                        absenceWatchLastName: worker?.lastName ?? '',
                       })
                     }}
                   >
