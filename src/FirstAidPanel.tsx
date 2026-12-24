@@ -3,7 +3,9 @@ import { FIRST_AID_DEFAULT_ITEMS } from './firstAidDefaults'
 import {
   createId,
   formatFirstAidDate,
+  isFirstAidAlert,
   isFirstAidExpired,
+  isFirstAidMissing,
   localDateKey,
   normalizeFirstAidQuantity,
   type FirstAidItem,
@@ -21,9 +23,9 @@ type Props = {
 }
 
 function compareItems(a: FirstAidItem, b: FirstAidItem, todayKey: string) {
-  const aExpired = isFirstAidExpired(a, todayKey)
-  const bExpired = isFirstAidExpired(b, todayKey)
-  if (aExpired !== bExpired) return aExpired ? -1 : 1
+  const aAlert = isFirstAidAlert(a, todayKey)
+  const bAlert = isFirstAidAlert(b, todayKey)
+  if (aAlert !== bAlert) return aAlert ? -1 : 1
   if (a.expiresOn && b.expiresOn && a.expiresOn !== b.expiresOn) {
     return a.expiresOn < b.expiresOn ? -1 : 1
   }
@@ -47,6 +49,10 @@ export default function FirstAidPanel({
   const expiredCount = useMemo(
     () => items.filter((item) => isFirstAidExpired(item, todayKey)).length,
     [items, todayKey],
+  )
+  const missingCount = useMemo(
+    () => items.filter(isFirstAidMissing).length,
+    [items],
   )
   const totalUnits = useMemo(
     () => items.reduce((sum, item) => sum + item.quantity, 0),
@@ -205,6 +211,12 @@ export default function FirstAidPanel({
                 · {expiredCount} פגי תוקף
               </span>
             ) : null}
+            {missingCount > 0 ? (
+              <span className="first-aid-header-alert">
+                {' '}
+                · {missingCount} חסרים
+              </span>
+            ) : null}
           </p>
         </div>
         <div className="main-header-actions">
@@ -266,16 +278,28 @@ export default function FirstAidPanel({
               <tbody>
                 {sorted.map((item, index) => {
                   const expired = isFirstAidExpired(item, todayKey)
+                  const missing = isFirstAidMissing(item)
                   return (
                     <tr
                       key={item.id}
-                      className={expired ? 'is-expired' : undefined}
+                      className={
+                        expired || missing ? 'is-expired' : undefined
+                      }
                     >
                       <td className="col-num">{index + 1}</td>
                       <td className="first-aid-name" dir="rtl">
                         {item.name || 'ללא שם'}
                       </td>
-                      <td className="col-qty">{item.quantity}</td>
+                      <td className="col-qty">
+                        <span className="first-aid-qty">
+                          {item.quantity}
+                          {missing ? (
+                            <span className="first-aid-missing-badge">
+                              חסר
+                            </span>
+                          ) : null}
+                        </span>
+                      </td>
                       <td className="col-date" dir="ltr">
                         {formatFirstAidDate(item.expiresOn)}
                       </td>

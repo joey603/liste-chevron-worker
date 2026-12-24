@@ -412,11 +412,31 @@ export function isFirstAidExpired(
   return Boolean(item.expiresOn) && item.expiresOn < todayKey
 }
 
+export function isFirstAidMissing(item: FirstAidItem): boolean {
+  return item.quantity <= 0
+}
+
+export function isFirstAidAlert(
+  item: FirstAidItem,
+  todayKey = localDateKey(),
+): boolean {
+  return isFirstAidExpired(item, todayKey) || isFirstAidMissing(item)
+}
+
 export function countExpiredFirstAid(
   items: FirstAidItem[] | undefined,
   todayKey = localDateKey(),
 ): number {
   return (items ?? []).filter((item) => isFirstAidExpired(item, todayKey))
+    .length
+}
+
+/** Produits périmés ou manquants (chaque produit compté une seule fois). */
+export function countFirstAidAlerts(
+  items: FirstAidItem[] | undefined,
+  todayKey = localDateKey(),
+): number {
+  return (items ?? []).filter((item) => isFirstAidAlert(item, todayKey))
     .length
 }
 

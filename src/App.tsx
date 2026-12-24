@@ -79,7 +79,7 @@ import {
   buildAbsenceWatchMessage,
   buildEmergencyMessage,
   buildPresenceListMessage,
-  countExpiredFirstAid,
+  countFirstAidAlerts,
   localDateKey,
   cardlessDisplayName,
   comparePresentByName,
@@ -709,7 +709,7 @@ export default function App() {
     const id = window.setInterval(() => setTodayKey(localDateKey()), 60_000)
     return () => window.clearInterval(id)
   }, [])
-  const expiredFirstAidCount = countExpiredFirstAid(
+  const firstAidAlertCount = countFirstAidAlerts(
     data?.firstAidItems,
     todayKey,
   )
@@ -3319,15 +3319,18 @@ export default function App() {
               setActiveTab('firstAid')
             }}
             title={
-              expiredFirstAidCount > 0
-                ? `${expiredFirstAidCount} מוצרים פגי תוקף`
+              firstAidAlertCount > 0
+                ? `${firstAidAlertCount} מוצרים פגי תוקף או חסרים`
                 : undefined
             }
           >
             תיק עזרה ראשונה
-            {expiredFirstAidCount > 0 ? (
-              <span className="app-tab-badge" aria-label="מוצרים פגי תוקף">
-                {expiredFirstAidCount}
+            {firstAidAlertCount > 0 ? (
+              <span
+                className="app-tab-badge"
+                aria-label="מוצרים פגי תוקף או חסרים"
+              >
+                {firstAidAlertCount}
               </span>
             ) : null}
           </button>
