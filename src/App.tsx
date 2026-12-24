@@ -6,6 +6,9 @@ import {
 } from './captureDomToPng'
 import ShiftReportPanel from './ShiftReportPanel'
 import CameraReportPanel from './CameraReportPanel'
+import CameraScanTimerPanel, {
+  useCameraScanTimer,
+} from './CameraScanTimerPanel'
 import GuardRosterPanel from './GuardRosterPanel'
 import InfoCredentialsPanel from './InfoCredentialsPanel'
 import AuthorizedPeopleSyncBar from './AuthorizedPeopleSyncBar'
@@ -659,6 +662,7 @@ export default function App() {
     null,
   )
   const [activeTab, setActiveTab] = useState<AppTab>('presence')
+  const cameraScanTimer = useCameraScanTimer()
   const [pendingAuth, setPendingAuth] = useState<{
     firstName: string
     lastName: string
@@ -4858,7 +4862,7 @@ export default function App() {
       )}
 
       {activeTab === 'cameras' && (
-        <main className="main-panel report-panel">
+        <main className="main-panel report-panel camera-report-with-timer">
             <CameraReportPanel
               value={
                 data?.cameraReport
@@ -4879,6 +4883,7 @@ export default function App() {
               texts={data?.shiftReportTexts}
               onTextsChange={onShiftReportTextsChange}
             />
+            <CameraScanTimerPanel timer={cameraScanTimer} />
         </main>
       )}
 
