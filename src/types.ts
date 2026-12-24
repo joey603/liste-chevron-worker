@@ -360,9 +360,17 @@ export function normalizeInfoCredentials(raw: unknown): InfoCredential[] {
 export type FirstAidItem = {
   id: string
   name: string
+  /** כמות יחידות מהמוצר בתיק */
+  quantity: number
   /** YYYY-MM-DD, ריק אם אין תאריך */
   expiresOn: string
   updatedAt: string
+}
+
+export function normalizeFirstAidQuantity(value: unknown): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return 1
+  return Math.min(9999, Math.max(0, Math.round(n)))
 }
 
 const FIRST_AID_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -375,6 +383,8 @@ export function normalizeFirstAidItems(raw: unknown): FirstAidItem[] {
     return {
       id: typeof obj.id === 'string' && obj.id.trim() ? obj.id : createId(),
       name: typeof obj.name === 'string' ? obj.name : '',
+      quantity:
+        obj.quantity === undefined ? 1 : normalizeFirstAidQuantity(obj.quantity),
       expiresOn:
         typeof obj.expiresOn === 'string' && FIRST_AID_DATE_RE.test(obj.expiresOn)
           ? obj.expiresOn

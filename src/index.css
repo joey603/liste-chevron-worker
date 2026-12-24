@@ -469,6 +469,12 @@ button.app-version {
   font-weight: 700;
 }
 
+.first-aid-table .col-qty {
+  width: 80px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .first-aid-table .col-date {
   width: 130px;
   font-variant-numeric: tabular-nums;

@@ -1,15 +1,17 @@
 import { FormEvent, useMemo, useState } from 'react'
+import { FIRST_AID_DEFAULT_ITEMS } from './firstAidDefaults'
 import {
   createId,
   formatFirstAidDate,
   isFirstAidExpired,
   localDateKey,
+  normalizeFirstAidQuantity,
   type FirstAidItem,
 } from './types'
 
-type Draft = { name: string; expiresOn: string }
+type Draft = { name: string; quantity: number; expiresOn: string }
 
-const emptyDraft: Draft = { name: '', expiresOn: '' }
+const emptyDraft: Draft = { name: '', quantity: 1, expiresOn: '' }
 
 type Props = {
   items: FirstAidItem[]
@@ -46,6 +48,10 @@ export default function FirstAidPanel({
     () => items.filter((item) => isFirstAidExpired(item, todayKey)).length,
     [items, todayKey],
   )
+  const totalUnits = useMemo(
+    () => items.reduce((sum, item) => sum + item.quantity, 0),
+    [items],
+  )
 
   const sorted = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -66,6 +72,7 @@ export default function FirstAidPanel({
     const next: FirstAidItem = {
       id: createId(),
       name,
+      quantity: normalizeFirstAidQuantity(draft.quantity),
       expiresOn: draft.expiresOn,
       updatedAt: new Date().toISOString(),
     }
@@ -81,12 +88,45 @@ export default function FirstAidPanel({
     void onChange(
       items.map((item) =>
         item.id === editing.id
-          ? { ...editing, name, updatedAt: new Date().toISOString() }
+          ? {
+              ...editing,
+              name,
+              quantity: normalizeFirstAidQuantity(editing.quantity),
+              updatedAt: new Date().toISOString(),
+            }
           : item,
       ),
       'המוצר עודכן',
     )
     setEditing(null)
+  }
+
+  function importDefaults() {
+    const existing = new Set(
+      items.map((item) => item.name.trim().toLowerCase()),
+    )
+    const now = new Date().toISOString()
+    const toAdd: FirstAidItem[] = FIRST_AID_DEFAULT_ITEMS.filter(
+      (entry) => !existing.has(entry.name.toLowerCase()),
+    ).map((entry) => ({
+      id: createId(),
+      name: entry.name,
+      quantity: entry.quantity,
+      expiresOn: '',
+      updatedAt: now,
+    }))
+    if (toAdd.length === 0) {
+      window.alert('כל פריטי הרשימה כבר קיימים בתיק.')
+      return
+    }
+    if (
+      !window.confirm(
+        `להוסיף ${toAdd.length} פריטים מרשימת הציוד הסטנדרטית? (ללא תאריכי תפוגה — ניתן להשלים בעריכה)`,
+      )
+    ) {
+      return
+    }
+    void onChange([...items, ...toAdd], `נוספו ${toAdd.length} פריטים`)
   }
 
   function removeItem(item: FirstAidItem) {
@@ -117,6 +157,23 @@ export default function FirstAidPanel({
           />
         </div>
         <div className="field">
+          <label htmlFor={`${idPrefix}-qty`}>כמות</label>
+          <input
+            id={`${idPrefix}-qty`}
+            type="number"
+            min={0}
+            max={9999}
+            inputMode="numeric"
+            value={value.quantity}
+            onChange={(e) =>
+              setValue({
+                ...value,
+                quantity: normalizeFirstAidQuantity(e.target.value),
+              })
+            }
+          />
+        </div>
+        <div className="field">
           <label htmlFor={`${idPrefix}-date`}>פג תוקף</label>
           <input
             id={`${idPrefix}-date`}
@@ -136,6 +193,12 @@ export default function FirstAidPanel({
           <h1>תיק עזרה ראשונה</h1>
           <p>
             מעקב אחר מוצרי עזרה ראשונה ותאריכי התפוגה שלהם
+            {items.length > 0 ? (
+              <span>
+                {' '}
+                · {items.length} מוצרים · {totalUnits} יחידות
+              </span>
+            ) : null}
             {expiredCount > 0 ? (
               <span className="first-aid-header-alert">
                 {' '}
@@ -144,17 +207,27 @@ export default function FirstAidPanel({
             ) : null}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          style={{ width: 'auto' }}
-          onClick={() => {
-            setDraft(emptyDraft)
-            setShowAdd(true)
-          }}
-        >
-          + הוספת מוצר
-        </button>
+        <div className="main-header-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            style={{ width: 'auto' }}
+            onClick={importDefaults}
+          >
+            ייבוא רשימת ציוד
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ width: 'auto' }}
+            onClick={() => {
+              setDraft(emptyDraft)
+              setShowAdd(true)
+            }}
+          >
+            + הוספת מוצר
+          </button>
+        </div>
       </header>
 
       <div className="panel first-aid-list-panel">
@@ -184,6 +257,7 @@ export default function FirstAidPanel({
                 <tr>
                   <th className="col-num">מס׳</th>
                   <th>שם המוצר</th>
+                  <th className="col-qty">כמות</th>
                   <th className="col-date">פג תוקף</th>
                   <th className="col-status">סטטוס</th>
                   <th className="col-actions"> </th>
@@ -201,6 +275,7 @@ export default function FirstAidPanel({
                       <td className="first-aid-name" dir="auto">
                         {item.name || 'ללא שם'}
                       </td>
+                      <td className="col-qty">{item.quantity}</td>
                       <td className="col-date" dir="ltr">
                         {formatFirstAidDate(item.expiresOn)}
                       </td>

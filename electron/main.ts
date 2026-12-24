@@ -736,6 +736,7 @@ type InfoCredential = {
 type FirstAidItem = {
   id: string
   name: string
+  quantity: number
   expiresOn: string
   updatedAt: string
 }
@@ -1204,6 +1205,10 @@ function normalize(raw: Partial<AppData>): AppData {
           return {
             id: typeof obj.id === 'string' && obj.id.trim() ? obj.id : makeId(),
             name: typeof obj.name === 'string' ? obj.name : '',
+            quantity:
+              typeof obj.quantity === 'number' && Number.isFinite(obj.quantity)
+                ? Math.min(9999, Math.max(0, Math.round(obj.quantity)))
+                : 1,
             expiresOn:
               typeof obj.expiresOn === 'string' &&
               /^\d{4}-\d{2}-\d{2}$/.test(obj.expiresOn)
