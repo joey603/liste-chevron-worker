@@ -491,8 +491,9 @@ button.app-version {
 
 .first-aid-name {
   font-weight: 600;
-  unicode-bidi: plaintext;
-  text-align: start;
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: right;
 }
 
 .first-aid-table tr.is-expired td {

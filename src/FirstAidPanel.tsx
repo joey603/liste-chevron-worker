@@ -272,7 +272,7 @@ export default function FirstAidPanel({
                       className={expired ? 'is-expired' : undefined}
                     >
                       <td className="col-num">{index + 1}</td>
-                      <td className="first-aid-name" dir="auto">
+                      <td className="first-aid-name" dir="rtl">
                         {item.name || 'ללא שם'}
                       </td>
                       <td className="col-qty">{item.quantity}</td>
