@@ -7,6 +7,7 @@ import {
 import ShiftReportPanel from './ShiftReportPanel'
 import CameraReportPanel from './CameraReportPanel'
 import CameraScanTimerPanel, {
+  formatRemaining,
   useCameraScanTimer,
 } from './CameraScanTimerPanel'
 import GuardRosterPanel from './GuardRosterPanel'
@@ -3227,6 +3228,39 @@ export default function App() {
         >
           {updateChecking ? 'בודק…' : `v${__APP_VERSION__}`}
         </button>
+        {cameraScanTimer.active ? (
+          <button
+            type="button"
+            className={`app-scan-countdown${
+              cameraScanTimer.flashing ? ' is-flashing' : ''
+            }${cameraScanTimer.muted ? ' is-muted' : ''}`}
+            onClick={() => {
+              clearManageMode()
+              setActiveTab('cameras')
+            }}
+            title="התראה הבאה — תזכורת סריקה"
+          >
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+              <circle
+                cx="12"
+                cy="13"
+                r="7.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              />
+              <path
+                d="M12 9v4l2.5 1.5M9.5 3h5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="app-scan-countdown-label">סריקה הבאה</span>
+            <strong dir="ltr">{formatRemaining(cameraScanTimer.remainingMs)}</strong>
+          </button>
+        ) : null}
         <nav className="app-tabs" aria-label="ניווט ראשי">
           <button
             type="button"

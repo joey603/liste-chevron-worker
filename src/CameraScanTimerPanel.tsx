@@ -89,7 +89,7 @@ function writeStored(value: StoredTimer) {
   }
 }
 
-function formatRemaining(ms: number): string {
+export function formatRemaining(ms: number): string {
   const totalSec = Math.max(0, Math.ceil(ms / 1000))
   const hours = Math.floor(totalSec / 3600)
   const minutes = Math.floor((totalSec % 3600) / 60)
