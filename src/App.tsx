@@ -561,6 +561,22 @@ function readLocalStorageParts(): {
   return { mainRaw, localRaw }
 }
 
+/**
+ * Un liste-data.json existant (créé avant le תיק עזרה ראשונה) n'a pas de
+ * `firstAidItems` : on garde alors la liste déjà présente dans l'appli
+ * au lieu de la perdre, puis elle sera écrite dans le même fichier.
+ */
+function keepFirstAidIfMissing(
+  merged: object,
+  fallback: AppData['firstAidItems'] | undefined,
+): object {
+  if (!fallback || fallback.length === 0) return merged
+  if (Array.isArray((merged as { firstAidItems?: unknown }).firstAidItems)) {
+    return merged
+  }
+  return { ...merged, firstAidItems: fallback }
+}
+
 /** Données navigateur sans attendre IndexedDB / permission dossier. */
 function bootWebData(): AppData {
   try {
@@ -590,13 +606,27 @@ async function loadData(): Promise<AppData> {
       await ensureAppSubfolders(webDataDir)
       const fromFolder = await readAppFilesFromFolder(webDataDir)
       if (fromFolder.mainRaw != null || fromFolder.localRaw != null) {
-        const merged = mergeShiftIntoMain(
-          (fromFolder.mainRaw as object) ?? {},
-          (fromFolder.localRaw as object) ?? {},
+        const merged = keepFirstAidIfMissing(
+          mergeShiftIntoMain(
+            (fromFolder.mainRaw as object) ?? {},
+            (fromFolder.localRaw as object) ?? {},
+          ),
+          fromLocalStorage?.firstAidItems,
         )
-        return scrubObsoleteWebMailAppData(
+        const loaded = scrubObsoleteWebMailAppData(
           normalizeData(withWebSaveFolders(merged)),
         )
+        // Écrit la liste dans le fichier existant si elle y manquait
+        if (
+          !Array.isArray(
+            (fromFolder.mainRaw as { firstAidItems?: unknown } | null)
+              ?.firstAidItems,
+          ) &&
+          loaded.firstAidItems.length > 0
+        ) {
+          await saveData(loaded)
+        }
+        return loaded
       }
       if (fromLocalStorage) {
         const normalized = withWebSaveFolders(fromLocalStorage)
@@ -3386,9 +3416,12 @@ export default function App() {
                   setDataFolderName(picked.name)
                   const fromFolder = await readAppFilesFromFolder(picked.handle)
                   if (fromFolder.mainRaw != null || fromFolder.localRaw != null) {
-                    const merged = mergeShiftIntoMain(
-                      (fromFolder.mainRaw as object) ?? {},
-                      (fromFolder.localRaw as object) ?? {},
+                    const merged = keepFirstAidIfMissing(
+                      mergeShiftIntoMain(
+                        (fromFolder.mainRaw as object) ?? {},
+                        (fromFolder.localRaw as object) ?? {},
+                      ),
+                      data?.firstAidItems,
                     )
                     const next = withWebSaveFolders(normalizeData(merged))
                     setData(next)
@@ -4225,9 +4258,12 @@ export default function App() {
                               fromFolder.mainRaw != null ||
                               fromFolder.localRaw != null
                             ) {
-                              const merged = mergeShiftIntoMain(
-                                (fromFolder.mainRaw as object) ?? {},
-                                (fromFolder.localRaw as object) ?? {},
+                              const merged = keepFirstAidIfMissing(
+                                mergeShiftIntoMain(
+                                  (fromFolder.mainRaw as object) ?? {},
+                                  (fromFolder.localRaw as object) ?? {},
+                                ),
+                                data?.firstAidItems,
                               )
                               const next = withWebSaveFolders(
                                 normalizeData(merged),
