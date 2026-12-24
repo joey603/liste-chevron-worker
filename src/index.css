@@ -362,6 +362,175 @@ button.app-version {
   border-bottom-color: var(--chevron-red);
 }
 
+.app-tab-first-aid {
+  position: relative;
+}
+
+.app-tab-badge {
+  position: absolute;
+  top: 6px;
+  left: 2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--chevron-red);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
+}
+
+.first-aid-panel {
+  flex: 1;
+  width: 100%;
+}
+
+.first-aid-header-alert {
+  color: var(--chevron-red);
+  font-weight: 700;
+}
+
+.first-aid-list-panel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.first-aid-toolbar {
+  margin-bottom: 12px;
+  max-width: 420px;
+}
+
+.first-aid-toolbar .field {
+  margin: 0;
+}
+
+.first-aid-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+  border: 1px dashed rgba(0, 87, 168, 0.3);
+  background: rgba(0, 87, 168, 0.03);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+
+.first-aid-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.first-aid-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.first-aid-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 12px;
+  background: var(--bg-soft);
+  color: var(--chevron-blue-dark);
+  font-weight: 700;
+  text-align: start;
+  border-bottom: 1px solid var(--line);
+}
+
+.first-aid-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(0, 59, 112, 0.07);
+  vertical-align: middle;
+}
+
+.first-aid-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.first-aid-table .col-num {
+  width: 56px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.first-aid-table .col-date {
+  width: 130px;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+}
+
+.first-aid-table .col-status {
+  width: 110px;
+}
+
+.first-aid-table .col-actions {
+  width: 170px;
+}
+
+.first-aid-name {
+  font-weight: 600;
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+.first-aid-table tr.is-expired td {
+  background: rgba(227, 24, 55, 0.08);
+  color: var(--chevron-red-dark);
+}
+
+.first-aid-table tr.is-expired .first-aid-name,
+.first-aid-table tr.is-expired .col-date {
+  font-weight: 700;
+}
+
+.first-aid-status {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: rgba(91, 112, 131, 0.12);
+  color: var(--muted);
+}
+
+.first-aid-status.is-valid {
+  background: var(--open-bg);
+  color: var(--open-text);
+}
+
+.first-aid-status.is-expired {
+  background: var(--chevron-red);
+  color: #fff;
+}
+
+.first-aid-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.first-aid-actions .btn {
+  width: auto;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+}
+
 .app-shell {
   display: flex;
   flex: 1;

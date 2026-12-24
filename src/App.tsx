@@ -12,6 +12,7 @@ import CameraScanTimerPanel, {
 } from './CameraScanTimerPanel'
 import GuardRosterPanel from './GuardRosterPanel'
 import InfoCredentialsPanel from './InfoCredentialsPanel'
+import FirstAidPanel from './FirstAidPanel'
 import AuthorizedPeopleSyncBar from './AuthorizedPeopleSyncBar'
 import {
   authorizedListFingerprint,
@@ -78,6 +79,8 @@ import {
   buildAbsenceWatchMessage,
   buildEmergencyMessage,
   buildPresenceListMessage,
+  countExpiredFirstAid,
+  localDateKey,
   cardlessDisplayName,
   comparePresentByName,
   createId,
@@ -315,7 +318,14 @@ function telegramErrorMessage(error?: string): string {
 }
 
 type Toast = { message: string } | null
-type AppTab = 'presence' | 'banned' | 'roster' | 'cameras' | 'shift' | 'info'
+type AppTab =
+  | 'presence'
+  | 'banned'
+  | 'roster'
+  | 'cameras'
+  | 'shift'
+  | 'info'
+  | 'firstAid'
 type ListSort = 'time_asc' | 'time_desc' | 'name'
 type ListLayout = 'rows' | 'columns'
 type ListKindFilter = 'all' | 'visitors' | 'workers_constant' | 'workers_temporary'
@@ -664,6 +674,15 @@ export default function App() {
   )
   const [activeTab, setActiveTab] = useState<AppTab>('presence')
   const cameraScanTimer = useCameraScanTimer()
+  const [todayKey, setTodayKey] = useState(() => localDateKey())
+  useEffect(() => {
+    const id = window.setInterval(() => setTodayKey(localDateKey()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+  const expiredFirstAidCount = countExpiredFirstAid(
+    data?.firstAidItems,
+    todayKey,
+  )
   const [pendingAuth, setPendingAuth] = useState<{
     firstName: string
     lastName: string
@@ -3264,6 +3283,26 @@ export default function App() {
         <nav className="app-tabs" aria-label="ניווט ראשי">
           <button
             type="button"
+            className={`app-tab app-tab-first-aid ${activeTab === 'firstAid' ? 'active' : ''}`}
+            onClick={() => {
+              clearManageMode()
+              setActiveTab('firstAid')
+            }}
+            title={
+              expiredFirstAidCount > 0
+                ? `${expiredFirstAidCount} מוצרים פגי תוקף`
+                : undefined
+            }
+          >
+            תיק עזרה ראשונה
+            {expiredFirstAidCount > 0 ? (
+              <span className="app-tab-badge" aria-label="מוצרים פגי תוקף">
+                {expiredFirstAidCount}
+              </span>
+            ) : null}
+          </button>
+          <button
+            type="button"
             className={`app-tab ${activeTab === 'info' ? 'active' : ''}`}
             onClick={() => {
               clearManageMode()
@@ -4946,6 +4985,17 @@ export default function App() {
               gmailConnectFocusToken={gmailConnectFocusToken}
             />
         </main>
+      )}
+
+      {activeTab === 'firstAid' && data && (
+        <FirstAidPanel
+          items={data.firstAidItems ?? []}
+          todayKey={todayKey}
+          onChange={(firstAidItems, message) =>
+            void persist({ ...data, firstAidItems }, message)
+          }
+          toastMessage={toast?.message ?? null}
+        />
       )}
 
       {activeTab === 'info' && data && (

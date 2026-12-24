@@ -733,6 +733,13 @@ type InfoCredential = {
   updatedAt: string
 }
 
+type FirstAidItem = {
+  id: string
+  name: string
+  expiresOn: string
+  updatedAt: string
+}
+
 type AppData = {
   settings: AppSettings
   workers: Worker[]
@@ -743,6 +750,7 @@ type AppData = {
   rosterHistory?: unknown[]
   guards: GuardRosterEntry[]
   infoCredentials: InfoCredential[]
+  firstAidItems: FirstAidItem[]
   shiftReport?: unknown
   shiftReportTexts?: unknown
   shiftReportsArchive?: Record<string, unknown>
@@ -805,6 +813,7 @@ const defaultData = (): AppData => ({
   rosterHistory: [],
   guards: [],
   infoCredentials: [],
+  firstAidItems: [],
 })
 
 function dataPath() {
@@ -1179,6 +1188,27 @@ function normalize(raw: Partial<AppData>): AppData {
             password: typeof obj.password === 'string' ? obj.password : '',
             email: typeof obj.email === 'string' ? obj.email : '',
             notes: typeof obj.notes === 'string' ? obj.notes : '',
+            updatedAt:
+              typeof obj.updatedAt === 'string' && obj.updatedAt.trim()
+                ? obj.updatedAt
+                : new Date().toISOString(),
+          }
+        })
+      : [],
+    firstAidItems: Array.isArray(raw.firstAidItems)
+      ? raw.firstAidItems.map((item) => {
+          const obj =
+            item && typeof item === 'object'
+              ? (item as Partial<FirstAidItem>)
+              : {}
+          return {
+            id: typeof obj.id === 'string' && obj.id.trim() ? obj.id : makeId(),
+            name: typeof obj.name === 'string' ? obj.name : '',
+            expiresOn:
+              typeof obj.expiresOn === 'string' &&
+              /^\d{4}-\d{2}-\d{2}$/.test(obj.expiresOn)
+                ? obj.expiresOn
+                : '',
             updatedAt:
               typeof obj.updatedAt === 'string' && obj.updatedAt.trim()
                 ? obj.updatedAt

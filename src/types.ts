@@ -356,6 +356,66 @@ export function normalizeInfoCredentials(raw: unknown): InfoCredential[] {
   })
 }
 
+/** פריט בתיק עזרה ראשונה */
+export type FirstAidItem = {
+  id: string
+  name: string
+  /** YYYY-MM-DD, ריק אם אין תאריך */
+  expiresOn: string
+  updatedAt: string
+}
+
+const FIRST_AID_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+export function normalizeFirstAidItems(raw: unknown): FirstAidItem[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((item) => {
+    const obj =
+      item && typeof item === 'object' ? (item as Partial<FirstAidItem>) : {}
+    return {
+      id: typeof obj.id === 'string' && obj.id.trim() ? obj.id : createId(),
+      name: typeof obj.name === 'string' ? obj.name : '',
+      expiresOn:
+        typeof obj.expiresOn === 'string' && FIRST_AID_DATE_RE.test(obj.expiresOn)
+          ? obj.expiresOn
+          : '',
+      updatedAt:
+        typeof obj.updatedAt === 'string' && obj.updatedAt.trim()
+          ? obj.updatedAt
+          : new Date().toISOString(),
+    }
+  })
+}
+
+export function localDateKey(date = new Date()): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+/** פג תוקף = תאריך התפוגה כבר עבר (היום עצמו עדיין בתוקף). */
+export function isFirstAidExpired(
+  item: FirstAidItem,
+  todayKey = localDateKey(),
+): boolean {
+  return Boolean(item.expiresOn) && item.expiresOn < todayKey
+}
+
+export function countExpiredFirstAid(
+  items: FirstAidItem[] | undefined,
+  todayKey = localDateKey(),
+): number {
+  return (items ?? []).filter((item) => isFirstAidExpired(item, todayKey))
+    .length
+}
+
+export function formatFirstAidDate(value: string): string {
+  if (!FIRST_AID_DATE_RE.test(value)) return '—'
+  const [y, m, d] = value.split('-')
+  return `${d}.${m}.${y}`
+}
+
 export type AppData = {
   settings: AppSettings
   workers: Worker[]
@@ -371,6 +431,8 @@ export type AppData = {
   guards: GuardRosterEntry[]
   /** מידע מקומי: משתמשים, סיסמאות, מיילים */
   infoCredentials: InfoCredential[]
+  /** תיק עזרה ראשונה: מוצרים ותאריכי תפוגה */
+  firstAidItems: FirstAidItem[]
   /** טיוטת דוח משמרת נוכחית */
   shiftReport?: ShiftReport
   /** טקסטים קבועים לדוח משמרת (תזכורות / תקלות / הערות) */
@@ -1277,6 +1339,9 @@ export function normalizeData(raw: Partial<AppData> | null | undefined): AppData
     guards,
     infoCredentials: normalizeInfoCredentials(
       (raw as Partial<AppData> | null | undefined)?.infoCredentials,
+    ),
+    firstAidItems: normalizeFirstAidItems(
+      (raw as Partial<AppData> | null | undefined)?.firstAidItems,
     ),
     shiftReport: normalizeShiftReport(
       raw?.shiftReport,
