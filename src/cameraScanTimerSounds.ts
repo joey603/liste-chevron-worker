@@ -111,6 +111,18 @@ function playPing(ctx: AudioContext) {
   tone(ctx, { frequency: 1760, start: 0.02, duration: 0.16, gain: 0.07, attack: 0.004 })
 }
 
+/** Double buzz grave et court, volontairement différent des sons du minuteur caméras. */
+export async function playExitAlarmSound(): Promise<void> {
+  const ctx = getAudioContext()
+  if (!ctx) return
+  await unlockCameraScanAudio()
+  if (ctx.state !== 'running') return
+  for (const start of [0, 0.22]) {
+    tone(ctx, { frequency: 392, start, duration: 0.15, type: 'square', gain: 0.1, attack: 0.005 })
+    tone(ctx, { frequency: 196, start, duration: 0.15, type: 'sawtooth', gain: 0.08, attack: 0.005 })
+  }
+}
+
 export async function playCameraScanSound(
   soundId: CameraScanSoundId,
 ): Promise<void> {

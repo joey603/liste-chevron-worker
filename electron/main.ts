@@ -610,6 +610,7 @@ type Worker = {
   temporary: boolean
   expiresAt: string | null
   expiresOn?: string
+  exitTime?: string
   newFromExcel?: boolean
   fromAuthorizedList?: boolean
 }
@@ -621,6 +622,7 @@ type CardlessPerson = {
   temporary: boolean
   expiresAt: string | null
   expiresOn?: string
+  exitTime?: string
   assignment: 'unique' | 'multiple'
   newFromExcel?: boolean
   fromAuthorizedList?: boolean
@@ -920,6 +922,7 @@ function normalize(raw: Partial<AppData>): AppData {
       expiresAt: w.expiresAt ?? null,
       expiresOn:
         typeof w.expiresOn === 'string' ? normalizeExpiresOn(w.expiresOn) : '',
+      exitTime: typeof w.exitTime === 'string' ? w.exitTime : '',
       newFromExcel: w.newFromExcel === true,
       fromAuthorizedList:
         w.fromAuthorizedList === true || w.newFromExcel === true,
@@ -940,6 +943,7 @@ function normalize(raw: Partial<AppData>): AppData {
       expiresAt: c.expiresAt ?? null,
       expiresOn:
         typeof c.expiresOn === 'string' ? normalizeExpiresOn(c.expiresOn) : '',
+      exitTime: typeof c.exitTime === 'string' ? c.exitTime : '',
       assignment:
         c.assignment === 'unique' || c.assignment === 'multiple'
           ? c.assignment

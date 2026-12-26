@@ -32,6 +32,8 @@ export type Worker = {
   expiresAt: string | null
   /** YYYY-MM-DD — כמו באתר מורשים (ריק = ללא תפוגה) */
   expiresOn?: string
+  /** HH:MM — שעת יציאה כללית: התראה אם עדיין באתר אחריה */
+  exitTime?: string
   /** נוסף מ־Excel — סגול עד כניסה לאתר */
   newFromExcel?: boolean
   /** מנוהל ע״י רשימת מורשים (Sheet) — למחיקה בסנכרון בלי סגול מחדש */
@@ -57,6 +59,8 @@ export type CardlessPerson = {
   expiresAt: string | null
   /** YYYY-MM-DD — כמו באתר מורשים (ריק = ללא תפוגה) */
   expiresOn?: string
+  /** HH:MM — שעת יציאה כללית: התראה אם עדיין באתר אחריה */
+  exitTime?: string
   assignment: CardlessAssignment
   /** עובד (פתוח) או ספק (סגור) */
   role?: CardlessRole
@@ -64,6 +68,12 @@ export type CardlessPerson = {
   newFromExcel?: boolean
   /** מנוהל ע״י רשימת מורשים (Sheet) — למחיקה בסנכרון בלי סגול מחדש */
   fromAuthorizedList?: boolean
+}
+
+const EXIT_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+
+export function normalizeExitTime(raw: unknown): string {
+  return typeof raw === 'string' && EXIT_TIME_RE.test(raw.trim()) ? raw.trim() : ''
 }
 
 export function normalizeCardlessRole(raw: unknown): CardlessRole {
@@ -1357,6 +1367,7 @@ export function normalizeData(raw: Partial<AppData> | null | undefined): AppData
       temporary: Boolean(w.temporary) || Boolean(expiresOn),
       expiresAt: w.expiresAt ?? null,
       expiresOn,
+      exitTime: normalizeExitTime(w.exitTime),
       newFromExcel: w.newFromExcel === true,
       fromAuthorizedList:
         w.fromAuthorizedList === true || w.newFromExcel === true,
@@ -1373,6 +1384,7 @@ export function normalizeData(raw: Partial<AppData> | null | undefined): AppData
       temporary: Boolean(c.temporary) || Boolean(expiresOn),
       expiresAt: c.expiresAt ?? null,
       expiresOn,
+      exitTime: normalizeExitTime(c.exitTime),
       assignment:
         c.assignment === 'unique' || c.assignment === 'multiple'
           ? c.assignment

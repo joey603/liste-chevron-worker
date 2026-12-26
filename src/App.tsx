@@ -23,6 +23,11 @@ import {
 } from './authorizedListApi'
 import ExpiresOnPicker from './ExpiresOnPicker'
 import {
+  ExitTimeAlertModal,
+  ExitTimeField,
+  findOverdueExits,
+} from './ExitTimeAlert'
+import {
   applyRosterExpiresOn,
   formatAuthorizedExpiresOnHe,
   rosterExpiresOnOf,
@@ -597,6 +602,7 @@ function isMissingLateAddedList(mainRaw: unknown): boolean {
   )
 }
 
+const DISMISSED_EXIT_ALERTS_KEY = 'liste-chevron-dismissed-exit-alerts'
 const HIDDEN_BANNERS_SESSION_KEY = 'liste-chevron-hidden-banners'
 
 function BannerCloseButton({ onClick }: { onClick: () => void }) {
@@ -720,9 +726,11 @@ export default function App() {
   const [showNewWorker, setShowNewWorker] = useState(false)
   const [newWorker, setNewWorker] = useState(emptyNamed)
   const [newWorkerExpiresOn, setNewWorkerExpiresOn] = useState('')
+  const [newWorkerExitTime, setNewWorkerExitTime] = useState('')
   const [showNewCardless, setShowNewCardless] = useState(false)
   const [newCardless, setNewCardless] = useState(emptyNamed)
   const [newCardlessExpiresOn, setNewCardlessExpiresOn] = useState('')
+  const [newCardlessExitTime, setNewCardlessExitTime] = useState('')
   const [newCardlessAssignment, setNewCardlessAssignment] =
     useState<CardlessAssignment>('unique')
   const [manageMode, setManageMode] = useState<'none' | 'edit' | 'delete'>('none')
@@ -748,6 +756,45 @@ export default function App() {
     data?.firstAidItems,
     todayKey,
   )
+  const [exitAlertNow, setExitAlertNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = window.setInterval(() => setExitAlertNow(new Date()), 20_000)
+    return () => window.clearInterval(id)
+  }, [])
+  const [dismissedExitAlerts, setDismissedExitAlerts] = useState<Set<string>>(
+    () => {
+      try {
+        const raw = JSON.parse(
+          localStorage.getItem(DISMISSED_EXIT_ALERTS_KEY) ?? '[]',
+        )
+        return new Set(
+          Array.isArray(raw) ? raw.filter((v) => typeof v === 'string') : [],
+        )
+      } catch {
+        return new Set()
+      }
+    },
+  )
+  const overdueExits = useMemo(
+    () => (data ? findOverdueExits(data, exitAlertNow, dismissedExitAlerts) : []),
+    [data, exitAlertNow, dismissedExitAlerts],
+  )
+  const dismissExitAlert = (key: string) => {
+    setDismissedExitAlerts((prev) => {
+      const presentIds = new Set(
+        (data?.people ?? []).filter(isPresent).map((p) => p.id),
+      )
+      const next = new Set(
+        [...prev, key].filter((k) => presentIds.has(k.split('@')[0])),
+      )
+      try {
+        localStorage.setItem(DISMISSED_EXIT_ALERTS_KEY, JSON.stringify([...next]))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
   const [pendingAuth, setPendingAuth] = useState<{
     firstName: string
     lastName: string
@@ -1836,6 +1883,9 @@ export default function App() {
 
       if (person.kind === 'visitor') {
         // Doit être dans ויזיטורים (מבקרים), pas עובדים
+        const movedExitTime = nextWorkers.find(
+          (w) => authNameKey(w.firstName, w.lastName) === key,
+        )?.exitTime
         if (inWorkers) {
           nextWorkers = nextWorkers.filter(
             (w) => authNameKey(w.firstName, w.lastName) !== key,
@@ -1849,6 +1899,7 @@ export default function App() {
             firstName,
             lastName,
             ...expiry,
+            exitTime: movedExitTime ?? '',
             assignment: 'unique',
             role: 'employee',
             newFromExcel: true,
@@ -1872,6 +1923,9 @@ export default function App() {
       } else {
         // Doit être dans עובדים, pas ויזיטורים
         const expiry = applyRosterExpiresOn(person.expiresOn)
+        const movedExitTime = nextCardless.find(
+          (c) => authNameKey(c.firstName, c.lastName) === key,
+        )?.exitTime
         if (inCardless) {
           nextCardless = nextCardless.filter(
             (c) => authNameKey(c.firstName, c.lastName) !== key,
@@ -1883,6 +1937,7 @@ export default function App() {
             firstName,
             lastName,
             ...expiry,
+            exitTime: movedExitTime ?? '',
             newFromExcel: true,
             fromAuthorizedList: true,
           })
@@ -2199,11 +2254,13 @@ export default function App() {
   function resetNewWorkerForm() {
     setNewWorker(emptyNamed)
     setNewWorkerExpiresOn('')
+    setNewWorkerExitTime('')
   }
 
   function resetNewCardlessForm() {
     setNewCardless(emptyNamed)
     setNewCardlessExpiresOn('')
+    setNewCardlessExitTime('')
     setNewCardlessAssignment('unique')
   }
 
@@ -2233,6 +2290,7 @@ export default function App() {
       firstName,
       lastName,
       ...expiry,
+      exitTime: newCardlessExitTime,
       assignment: newCardlessAssignment,
       role: cardlessAffiliateTab,
       fromAuthorizedList: Boolean(expiry.expiresOn),
@@ -2371,6 +2429,7 @@ export default function App() {
         firstName,
         lastName,
         ...expiry,
+        exitTime: editingCardless.exitTime ?? '',
         newFromExcel: false,
         fromAuthorizedList: true,
       }
@@ -2581,6 +2640,7 @@ export default function App() {
         firstName,
         lastName,
         ...expiry,
+        exitTime: newWorkerExitTime,
         fromAuthorizedList: Boolean(expiry.expiresOn),
       }
       const entry: PersonEntry = {
@@ -2668,6 +2728,7 @@ export default function App() {
         firstName,
         lastName,
         ...expiry,
+        exitTime: editingWorker.exitTime ?? '',
         assignment: 'unique',
         role: 'employee',
         newFromExcel: false,
@@ -5374,6 +5435,11 @@ export default function App() {
                 value={newWorkerExpiresOn}
                 onChange={setNewWorkerExpiresOn}
               />
+              <ExitTimeField
+                id="newWorkerExitTime"
+                value={newWorkerExitTime}
+                onChange={setNewWorkerExitTime}
+              />
               <div className="modal-actions">
                 <button
                   type="button"
@@ -5472,6 +5538,11 @@ export default function App() {
                 hint="מורשה עד סוף היום הזה — אז יימחק מהרשימה ומה־Sheet. ריק = ללא תפוגה."
                 value={newCardlessExpiresOn}
                 onChange={setNewCardlessExpiresOn}
+              />
+              <ExitTimeField
+                id="newCardlessExitTime"
+                value={newCardlessExitTime}
+                onChange={setNewCardlessExitTime}
               />
               <div className="modal-actions">
                 <button
@@ -5660,6 +5731,13 @@ export default function App() {
                   })
                 }
               />
+              <ExitTimeField
+                id="editCardlessExitTime"
+                value={editingCardless.exitTime ?? ''}
+                onChange={(exitTime) =>
+                  setEditingCardless({ ...editingCardless, exitTime })
+                }
+              />
               <div className="modal-actions">
                 <button
                   type="button"
@@ -5762,6 +5840,13 @@ export default function App() {
                   })
                 }
               />
+              <ExitTimeField
+                id="editWorkerExitTime"
+                value={editingWorker.exitTime ?? ''}
+                onChange={(exitTime) =>
+                  setEditingWorker({ ...editingWorker, exitTime })
+                }
+              />
               <div className="modal-actions">
                 <button
                   type="button"
@@ -5780,6 +5865,12 @@ export default function App() {
           </div>
         </div>
       )}
+
+      <ExitTimeAlertModal
+        overdue={overdueExits}
+        onExit={(entryId) => void markExit(entryId)}
+        onDismiss={dismissExitAlert}
+      />
 
       {excelNotePopup && (
         <div
