@@ -13,6 +13,7 @@ import CameraScanTimerPanel, {
 import GuardRosterPanel from './GuardRosterPanel'
 import InfoCredentialsPanel from './InfoCredentialsPanel'
 import FirstAidPanel from './FirstAidPanel'
+import EmergencyScenariosPanel from './EmergencyScenariosPanel'
 import AuthorizedPeopleSyncBar from './AuthorizedPeopleSyncBar'
 import {
   authorizedListFingerprint,
@@ -326,6 +327,7 @@ type AppTab =
   | 'shift'
   | 'info'
   | 'firstAid'
+  | 'emergency'
 type ListSort = 'time_asc' | 'time_desc' | 'name'
 type ListLayout = 'rows' | 'columns'
 type ListKindFilter = 'all' | 'visitors' | 'workers_constant' | 'workers_temporary'
@@ -577,6 +579,22 @@ function keepFirstAidIfMissing(
   return { ...merged, firstAidItems: fallback }
 }
 
+const HIDDEN_BANNERS_SESSION_KEY = 'liste-chevron-hidden-banners'
+
+function BannerCloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="banner-close"
+      onClick={onClick}
+      aria-label="הסתר הודעה"
+      title="הסתר עד הפתיחה הבאה"
+    >
+      ×
+    </button>
+  )
+}
+
 /** Données navigateur sans attendre IndexedDB / permission dossier. */
 function bootWebData(): AppData {
   try {
@@ -724,6 +742,27 @@ export default function App() {
   const [showRosterHistory, setShowRosterHistory] = useState(false)
   const [dataFolderName, setDataFolderName] = useState<string | null>(null)
   const [pickingDataFolder, setPickingDataFolder] = useState(false)
+  const [hiddenBanners, setHiddenBanners] = useState<string[]>(() => {
+    try {
+      const raw = JSON.parse(
+        sessionStorage.getItem(HIDDEN_BANNERS_SESSION_KEY) ?? '[]',
+      )
+      return Array.isArray(raw) ? raw.filter((v) => typeof v === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  const hideBanner = (id: string) => {
+    setHiddenBanners((prev) => {
+      const next = prev.includes(id) ? prev : [...prev, id]
+      try {
+        sessionStorage.setItem(HIDDEN_BANNERS_SESSION_KEY, JSON.stringify(next))
+      } catch {
+        /* ignore */
+      }
+      return next
+    })
+  }
   const [gmailConnectFocusToken, setGmailConnectFocusToken] = useState(0)
   const [excelNotePopup, setExcelNotePopup] = useState<{
     name: string
@@ -3313,6 +3352,16 @@ export default function App() {
         <nav className="app-tabs" aria-label="ניווט ראשי">
           <button
             type="button"
+            className={`app-tab ${activeTab === 'emergency' ? 'active' : ''}`}
+            onClick={() => {
+              clearManageMode()
+              setActiveTab('emergency')
+            }}
+          >
+            מקרי חריג
+          </button>
+          <button
+            type="button"
             className={`app-tab app-tab-first-aid ${activeTab === 'firstAid' ? 'active' : ''}`}
             onClick={() => {
               clearManageMode()
@@ -3397,76 +3446,90 @@ export default function App() {
         </nav>
       </header>
 
-      {isWebFolderSupported() && !dataFolderName ? (
+      {isWebFolderSupported() &&
+      !dataFolderName &&
+      !hiddenBanners.includes('dataFolder') ? (
         <div className="web-data-folder-banner" role="status">
           <span>
             לשמירה קבועה: צרו תיקייה בשולחן העבודה (לא AppData), העתיקו לשם
             את liste-data.json, ואז בחרו את התיקייה.
           </span>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={pickingDataFolder}
-            onClick={() => {
-              setShowPresenceSettings(true)
-              setActiveTab('presence')
-              void (async () => {
-                setPickingDataFolder(true)
-                try {
-                  const picked = await pickDataFolder()
-                  if (!picked.ok) return
-                  webDataDir = picked.handle
-                  setDataFolderName(picked.name)
-                  const fromFolder = await readAppFilesFromFolder(picked.handle)
-                  if (fromFolder.mainRaw != null || fromFolder.localRaw != null) {
-                    const merged = keepFirstAidIfMissing(
-                      mergeShiftIntoMain(
-                        (fromFolder.mainRaw as object) ?? {},
-                        (fromFolder.localRaw as object) ?? {},
-                      ),
-                      data?.firstAidItems,
+          <div className="banner-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={pickingDataFolder}
+              onClick={() => {
+                setShowPresenceSettings(true)
+                setActiveTab('presence')
+                void (async () => {
+                  setPickingDataFolder(true)
+                  try {
+                    const picked = await pickDataFolder()
+                    if (!picked.ok) return
+                    webDataDir = picked.handle
+                    setDataFolderName(picked.name)
+                    const fromFolder = await readAppFilesFromFolder(
+                      picked.handle,
                     )
-                    const next = withWebSaveFolders(normalizeData(merged))
-                    setData(next)
-                    await saveData(next)
-                  } else if (data) {
-                    const next = withWebSaveFolders(data)
-                    setData(next)
-                    await saveData(next)
+                    if (
+                      fromFolder.mainRaw != null ||
+                      fromFolder.localRaw != null
+                    ) {
+                      const merged = keepFirstAidIfMissing(
+                        mergeShiftIntoMain(
+                          (fromFolder.mainRaw as object) ?? {},
+                          (fromFolder.localRaw as object) ?? {},
+                        ),
+                        data?.firstAidItems,
+                      )
+                      const next = withWebSaveFolders(normalizeData(merged))
+                      setData(next)
+                      await saveData(next)
+                    } else if (data) {
+                      const next = withWebSaveFolders(data)
+                      setData(next)
+                      await saveData(next)
+                    }
+                    setToast({
+                      message: `שמירה קבועה בתיקייה: ${picked.name}`,
+                    })
+                  } finally {
+                    setPickingDataFolder(false)
+                    restoreUiInteractivity()
                   }
-                  setToast({
-                    message: `שמירה קבועה בתיקייה: ${picked.name}`,
-                  })
-                } finally {
-                  setPickingDataFolder(false)
-                  restoreUiInteractivity()
-                }
-              })()
-            }}
-          >
-            {pickingDataFolder ? 'פותח…' : 'בחר תיקייה עכשיו'}
-          </button>
+                })()
+              }}
+            >
+              {pickingDataFolder ? 'פותח…' : 'בחר תיקייה עכשיו'}
+            </button>
+            <BannerCloseButton onClick={() => hideBanner('dataFolder')} />
+          </div>
         </div>
       ) : null}
 
       {!isElectronApp() &&
       data &&
-      !isAppsScriptMailConfigured(data.settings) ? (
+      !isAppsScriptMailConfigured(data.settings) &&
+      !hiddenBanners.includes('appsScript') ? (
         <div className="web-gmail-disconnect-banner" role="alert">
           <span>
             חסר Apps Script — מלאו URL וסוד בהגדרות דוח משמרת כדי שהמייל יישלח.
           </span>
-          <button
-            type="button"
-            className="btn btn-danger"
-            onClick={() => {
-              clearManageMode()
-              setActiveTab('shift')
-              setGmailConnectFocusToken((n) => n + 1)
-            }}
-          >
-            פתח הגדרות דוא״ל
-          </button>
+          <div className="banner-actions">
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                clearManageMode()
+                setActiveTab('shift')
+                setGmailConnectFocusToken((n) => n + 1)
+              }}
+            >
+              פתח הגדרות דוא״ל
+            </button>
+            <BannerCloseButton onClick={() => hideBanner('appsScript')} />
+          </div>
         </div>
       ) : null}
 
@@ -5036,6 +5099,8 @@ export default function App() {
           toastMessage={toast?.message ?? null}
         />
       )}
+
+      {activeTab === 'emergency' && <EmergencyScenariosPanel />}
 
       {activeTab === 'info' && data && (
         <InfoCredentialsPanel
