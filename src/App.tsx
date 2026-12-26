@@ -14,6 +14,7 @@ import GuardRosterPanel from './GuardRosterPanel'
 import InfoCredentialsPanel from './InfoCredentialsPanel'
 import FirstAidPanel from './FirstAidPanel'
 import EmergencyScenariosPanel from './EmergencyScenariosPanel'
+import ProceduresPanel from './ProceduresPanel'
 import AuthorizedPeopleSyncBar from './AuthorizedPeopleSyncBar'
 import {
   authorizedListFingerprint,
@@ -328,6 +329,7 @@ type AppTab =
   | 'info'
   | 'firstAid'
   | 'emergency'
+  | 'procedures'
 type ListSort = 'time_asc' | 'time_desc' | 'name'
 type ListLayout = 'rows' | 'columns'
 type ListKindFilter = 'all' | 'visitors' | 'workers_constant' | 'workers_temporary'
@@ -563,20 +565,36 @@ function readLocalStorageParts(): {
   return { mainRaw, localRaw }
 }
 
+const LATE_ADDED_LIST_KEYS = [
+  'firstAidItems',
+  'emergencyScenarios',
+  'procedures',
+] as const
+
 /**
- * Un liste-data.json existant (créé avant le תיק עזרה ראשונה) n'a pas de
- * `firstAidItems` : on garde alors la liste déjà présente dans l'appli
- * au lieu de la perdre, puis elle sera écrite dans le même fichier.
+ * Un liste-data.json existant (créé avant le תיק עזרה ראשונה / מקרי חריג)
+ * n'a pas ces listes : on garde alors celles déjà présentes dans l'appli
+ * au lieu de les perdre, puis elles seront écrites dans le même fichier.
  */
-function keepFirstAidIfMissing(
+function keepLateAddedListsIfMissing(
   merged: object,
-  fallback: AppData['firstAidItems'] | undefined,
+  fallback: Pick<AppData, (typeof LATE_ADDED_LIST_KEYS)[number]> | null | undefined,
 ): object {
-  if (!fallback || fallback.length === 0) return merged
-  if (Array.isArray((merged as { firstAidItems?: unknown }).firstAidItems)) {
-    return merged
+  if (!fallback) return merged
+  const out: Record<string, unknown> = { ...merged }
+  for (const key of LATE_ADDED_LIST_KEYS) {
+    if (!Array.isArray(out[key]) && fallback[key].length > 0) {
+      out[key] = fallback[key]
+    }
   }
-  return { ...merged, firstAidItems: fallback }
+  return out
+}
+
+function isMissingLateAddedList(mainRaw: unknown): boolean {
+  if (!mainRaw || typeof mainRaw !== 'object') return true
+  return LATE_ADDED_LIST_KEYS.some(
+    (key) => !Array.isArray((mainRaw as Record<string, unknown>)[key]),
+  )
 }
 
 const HIDDEN_BANNERS_SESSION_KEY = 'liste-chevron-hidden-banners'
@@ -624,23 +642,22 @@ async function loadData(): Promise<AppData> {
       await ensureAppSubfolders(webDataDir)
       const fromFolder = await readAppFilesFromFolder(webDataDir)
       if (fromFolder.mainRaw != null || fromFolder.localRaw != null) {
-        const merged = keepFirstAidIfMissing(
+        const merged = keepLateAddedListsIfMissing(
           mergeShiftIntoMain(
             (fromFolder.mainRaw as object) ?? {},
             (fromFolder.localRaw as object) ?? {},
           ),
-          fromLocalStorage?.firstAidItems,
+          fromLocalStorage,
         )
         const loaded = scrubObsoleteWebMailAppData(
           normalizeData(withWebSaveFolders(merged)),
         )
-        // Écrit la liste dans le fichier existant si elle y manquait
+        // Écrit les listes dans le fichier existant si elles y manquaient
         if (
-          !Array.isArray(
-            (fromFolder.mainRaw as { firstAidItems?: unknown } | null)
-              ?.firstAidItems,
-          ) &&
-          loaded.firstAidItems.length > 0
+          isMissingLateAddedList(fromFolder.mainRaw) &&
+          (loaded.firstAidItems.length > 0 ||
+            loaded.emergencyScenarios.length > 0 ||
+            loaded.procedures.length > 0)
         ) {
           await saveData(loaded)
         }
@@ -3352,6 +3369,16 @@ export default function App() {
         <nav className="app-tabs" aria-label="ניווט ראשי">
           <button
             type="button"
+            className={`app-tab ${activeTab === 'procedures' ? 'active' : ''}`}
+            onClick={() => {
+              clearManageMode()
+              setActiveTab('procedures')
+            }}
+          >
+            נוהלים
+          </button>
+          <button
+            type="button"
             className={`app-tab ${activeTab === 'emergency' ? 'active' : ''}`}
             onClick={() => {
               clearManageMode()
@@ -3476,12 +3503,12 @@ export default function App() {
                       fromFolder.mainRaw != null ||
                       fromFolder.localRaw != null
                     ) {
-                      const merged = keepFirstAidIfMissing(
+                      const merged = keepLateAddedListsIfMissing(
                         mergeShiftIntoMain(
                           (fromFolder.mainRaw as object) ?? {},
                           (fromFolder.localRaw as object) ?? {},
                         ),
-                        data?.firstAidItems,
+                        data,
                       )
                       const next = withWebSaveFolders(normalizeData(merged))
                       setData(next)
@@ -4324,12 +4351,12 @@ export default function App() {
                               fromFolder.mainRaw != null ||
                               fromFolder.localRaw != null
                             ) {
-                              const merged = keepFirstAidIfMissing(
+                              const merged = keepLateAddedListsIfMissing(
                                 mergeShiftIntoMain(
                                   (fromFolder.mainRaw as object) ?? {},
                                   (fromFolder.localRaw as object) ?? {},
                                 ),
-                                data?.firstAidItems,
+                                data,
                               )
                               const next = withWebSaveFolders(
                                 normalizeData(merged),
@@ -5100,7 +5127,25 @@ export default function App() {
         />
       )}
 
-      {activeTab === 'emergency' && <EmergencyScenariosPanel />}
+      {activeTab === 'procedures' && data && (
+        <ProceduresPanel
+          sections={data.procedures ?? []}
+          onChange={(procedures, message) =>
+            void persist({ ...data, procedures }, message)
+          }
+          toastMessage={toast?.message ?? null}
+        />
+      )}
+
+      {activeTab === 'emergency' && data && (
+        <EmergencyScenariosPanel
+          scenarios={data.emergencyScenarios ?? []}
+          onChange={(emergencyScenarios, message) =>
+            void persist({ ...data, emergencyScenarios }, message)
+          }
+          toastMessage={toast?.message ?? null}
+        />
+      )}
 
       {activeTab === 'info' && data && (
         <InfoCredentialsPanel

@@ -446,6 +446,110 @@ export function formatFirstAidDate(value: string): string {
   return `${d}.${m}.${y}`
 }
 
+export type EmergencyTone = 'fire' | 'missile' | 'suspicious'
+
+export const EMERGENCY_TONES: EmergencyTone[] = ['fire', 'missile', 'suspicious']
+
+export type EmergencyScenario = {
+  id: string
+  title: string
+  tone: EmergencyTone
+  steps: string[]
+  finally: string[]
+  fullWidth: boolean
+}
+
+function normalizeTextLines(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((line): line is string => typeof line === 'string')
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+export function normalizeEmergencyScenarios(raw: unknown): EmergencyScenario[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => {
+      const obj = item as Partial<EmergencyScenario>
+      return {
+        id: typeof obj.id === 'string' && obj.id.trim() ? obj.id : createId(),
+        title: typeof obj.title === 'string' ? obj.title.trim() : '',
+        tone: EMERGENCY_TONES.includes(obj.tone as EmergencyTone)
+          ? (obj.tone as EmergencyTone)
+          : 'suspicious',
+        steps: normalizeTextLines(obj.steps),
+        finally: normalizeTextLines(obj.finally),
+        fullWidth: obj.fullWidth === true,
+      }
+    })
+}
+
+export type ProcedureTone =
+  | 'morning'
+  | 'afternoon'
+  | 'night'
+  | 'supplier'
+  | 'people'
+  | 'safety'
+
+export const PROCEDURE_TONES: ProcedureTone[] = [
+  'morning',
+  'afternoon',
+  'night',
+  'supplier',
+  'people',
+  'safety',
+]
+
+export type ProcedureItem = {
+  /** Heure ou plage horaire, ex. 06:30–07:00 (vide si pas d'heure) */
+  time: string
+  text: string
+  details: string[]
+}
+
+export type ProcedureSection = {
+  id: string
+  title: string
+  subtitle: string
+  tone: ProcedureTone
+  /** Affiché en rouge en haut de la carte. */
+  warning: string
+  items: ProcedureItem[]
+}
+
+export function normalizeProcedures(raw: unknown): ProcedureSection[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => {
+      const obj = item as Partial<ProcedureSection>
+      const items = Array.isArray(obj.items) ? obj.items : []
+      return {
+        id: typeof obj.id === 'string' && obj.id.trim() ? obj.id : createId(),
+        title: typeof obj.title === 'string' ? obj.title.trim() : '',
+        subtitle: typeof obj.subtitle === 'string' ? obj.subtitle.trim() : '',
+        tone: PROCEDURE_TONES.includes(obj.tone as ProcedureTone)
+          ? (obj.tone as ProcedureTone)
+          : 'supplier',
+        warning: typeof obj.warning === 'string' ? obj.warning.trim() : '',
+        items: items
+          .filter((entry) => entry && typeof entry === 'object')
+          .map((entry) => {
+            const e = entry as Partial<ProcedureItem>
+            return {
+              time: typeof e.time === 'string' ? e.time.trim() : '',
+              text: typeof e.text === 'string' ? e.text.trim() : '',
+              details: normalizeTextLines(e.details),
+            }
+          })
+          .filter((entry) => entry.text),
+      }
+    })
+}
+
 export type AppData = {
   settings: AppSettings
   workers: Worker[]
@@ -463,6 +567,10 @@ export type AppData = {
   infoCredentials: InfoCredential[]
   /** תיק עזרה ראשונה: מוצרים ותאריכי תפוגה */
   firstAidItems: FirstAidItem[]
+  /** מקרי חריג: תרחישים וסדר הפעולות (נשמר רק בקובץ הנתונים, לא בקוד) */
+  emergencyScenarios: EmergencyScenario[]
+  /** נוהלים: סדר העבודה במשמרות (נשמר רק בקובץ הנתונים, לא בקוד) */
+  procedures: ProcedureSection[]
   /** טיוטת דוח משמרת נוכחית */
   shiftReport?: ShiftReport
   /** טקסטים קבועים לדוח משמרת (תזכורות / תקלות / הערות) */
@@ -1372,6 +1480,12 @@ export function normalizeData(raw: Partial<AppData> | null | undefined): AppData
     ),
     firstAidItems: normalizeFirstAidItems(
       (raw as Partial<AppData> | null | undefined)?.firstAidItems,
+    ),
+    emergencyScenarios: normalizeEmergencyScenarios(
+      (raw as Partial<AppData> | null | undefined)?.emergencyScenarios,
+    ),
+    procedures: normalizeProcedures(
+      (raw as Partial<AppData> | null | undefined)?.procedures,
     ),
     shiftReport: normalizeShiftReport(
       raw?.shiftReport,

@@ -752,6 +752,8 @@ type AppData = {
   guards: GuardRosterEntry[]
   infoCredentials: InfoCredential[]
   firstAidItems: FirstAidItem[]
+  emergencyScenarios: unknown[]
+  procedures: unknown[]
   shiftReport?: unknown
   shiftReportTexts?: unknown
   shiftReportsArchive?: Record<string, unknown>
@@ -815,6 +817,8 @@ const defaultData = (): AppData => ({
   guards: [],
   infoCredentials: [],
   firstAidItems: [],
+  emergencyScenarios: [],
+  procedures: [],
 })
 
 function dataPath() {
@@ -1221,6 +1225,10 @@ function normalize(raw: Partial<AppData>): AppData {
           }
         })
       : [],
+    emergencyScenarios: Array.isArray(raw.emergencyScenarios)
+      ? raw.emergencyScenarios
+      : [],
+    procedures: Array.isArray(raw.procedures) ? raw.procedures : [],
     shiftReport: raw.shiftReport,
     shiftReportTexts: raw.shiftReportTexts,
     shiftReportsArchive:

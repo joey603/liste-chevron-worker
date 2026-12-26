@@ -1,5 +1,17 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { EMERGENCY_SCENARIOS, type EmergencyTone } from './emergencyScenarios'
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type CSSProperties,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
+import {
+  createId,
+  normalizeEmergencyScenarios,
+  type EmergencyScenario,
+  type EmergencyTone,
+} from './types'
 
 const svgProps = {
   width: 26,
@@ -35,11 +47,141 @@ const TONE_ICONS: Record<EmergencyTone, ReactNode> = {
   ),
 }
 
-export default function EmergencyScenariosPanel() {
+const TONE_LABELS: Record<EmergencyTone, string> = {
+  fire: 'שריפה (כתום)',
+  missile: 'אזעקה (אדום)',
+  suspicious: 'חשוד (כחול)',
+}
+
+type Draft = {
+  id: string | null
+  title: string
+  tone: EmergencyTone
+  fullWidth: boolean
+  steps: string
+  finally: string
+}
+
+const emptyDraft: Draft = {
+  id: null,
+  title: '',
+  tone: 'fire',
+  fullWidth: false,
+  steps: '',
+  finally: '',
+}
+
+function toLines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+type Props = {
+  scenarios: EmergencyScenario[]
+  onChange: (next: EmergencyScenario[], message?: string) => void | Promise<void>
+  toastMessage?: string | null
+}
+
+export default function EmergencyScenariosPanel({
+  scenarios,
+  onChange,
+  toastMessage,
+}: Props) {
+  const [editMode, setEditMode] = useState(false)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
   const columns = Math.max(
     1,
-    EMERGENCY_SCENARIOS.filter((scenario) => !scenario.fullWidth).length,
+    scenarios.filter((scenario) => !scenario.fullWidth).length,
   )
+
+  function openEdit(scenario: EmergencyScenario) {
+    setDraft({
+      id: scenario.id,
+      title: scenario.title,
+      tone: scenario.tone,
+      fullWidth: scenario.fullWidth,
+      steps: scenario.steps.join('\n'),
+      finally: scenario.finally.join('\n'),
+    })
+  }
+
+  function submitDraft(e: FormEvent) {
+    e.preventDefault()
+    if (!draft) return
+    const title = draft.title.trim()
+    const steps = toLines(draft.steps)
+    if (!title || steps.length === 0) return
+    const next: EmergencyScenario = {
+      id: draft.id ?? createId(),
+      title,
+      tone: draft.tone,
+      fullWidth: draft.fullWidth,
+      steps,
+      finally: toLines(draft.finally),
+    }
+    if (draft.id) {
+      void onChange(
+        scenarios.map((s) => (s.id === draft.id ? next : s)),
+        'התרחיש עודכן',
+      )
+    } else {
+      void onChange([...scenarios, next], 'התרחיש נוסף')
+    }
+    setDraft(null)
+  }
+
+  function removeScenario(scenario: EmergencyScenario) {
+    if (!window.confirm(`למחוק את התרחיש «${scenario.title}»?`)) return
+    void onChange(
+      scenarios.filter((s) => s.id !== scenario.id),
+      'התרחיש נמחק',
+    )
+  }
+
+  function moveScenario(index: number, delta: -1 | 1) {
+    const target = index + delta
+    if (target < 0 || target >= scenarios.length) return
+    const next = [...scenarios]
+    const [moved] = next.splice(index, 1)
+    next.splice(target, 0, moved)
+    void onChange(next)
+  }
+
+  async function importFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const parsed: unknown = JSON.parse(await file.text())
+      const raw =
+        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as { emergencyScenarios?: unknown }).emergencyScenarios
+          : parsed
+      const imported = normalizeEmergencyScenarios(raw).filter(
+        (s) => s.title && s.steps.length > 0,
+      )
+      if (imported.length === 0) {
+        window.alert('לא נמצאו תרחישים בקובץ.')
+        return
+      }
+      if (
+        scenarios.length > 0 &&
+        !window.confirm(
+          `להחליף את ${scenarios.length} התרחישים הקיימים ב־${imported.length} תרחישים מהקובץ?`,
+        )
+      ) {
+        return
+      }
+      void onChange(imported, `יובאו ${imported.length} תרחישים`)
+    } catch {
+      window.alert('הקובץ אינו קובץ JSON תקין.')
+    }
+  }
+
   return (
     <main className="main-panel emergency-panel">
       <header className="main-header">
@@ -47,64 +189,236 @@ export default function EmergencyScenariosPanel() {
           <h1>מקרי חריג</h1>
           <p>סדר הפעולות בכל תרחיש</p>
         </div>
+        <div className="main-header-actions">
+          {editMode ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ width: 'auto' }}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                ייבוא מקובץ
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ width: 'auto' }}
+                onClick={() => setDraft({ ...emptyDraft })}
+              >
+                + תרחיש חדש
+              </button>
+            </>
+          ) : null}
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ width: 'auto' }}
+            onClick={() => setEditMode((v) => !v)}
+          >
+            {editMode ? 'סיום עריכה' : 'עריכה'}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => void importFile(e)}
+          />
+        </div>
       </header>
 
-      <div
-        className="emergency-list"
-        style={{ '--emergency-columns': columns } as CSSProperties}
-      >
-        {EMERGENCY_SCENARIOS.map((scenario, index) => (
-          <section
-            key={scenario.id}
-            className={`scenario-card tone-${scenario.tone}${scenario.fullWidth ? ' is-full' : ''}`}
-          >
-            <header className="scenario-head">
-              <span className="scenario-icon">{TONE_ICONS[scenario.tone]}</span>
-              <div className="scenario-head-text">
-                <span className="scenario-kicker">תרחיש {index + 1}</span>
-                <h2 className="scenario-title">{scenario.title}</h2>
-              </div>
-              <span className="scenario-count">
-                {scenario.steps.length} שלבים
-              </span>
-            </header>
-
-            <div className="scenario-body">
-              <ol className="scenario-steps">
-                {scenario.steps.map((step, stepIndex) => (
-                  <li key={stepIndex} className="scenario-step">
-                    <span className="scenario-step-num">{stepIndex + 1}</span>
-                    <span className="scenario-step-text" dir="rtl">
-                      {step}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-
-              {scenario.finally && scenario.finally.length > 0 ? (
-                <div className="scenario-finally">
-                  <span className="scenario-finally-label">בסיום</span>
-                  <ul>
-                    {scenario.finally.map((item, itemIndex) => (
-                      <li key={itemIndex}>
-                        <svg
-                          {...svgProps}
-                          width={16}
-                          height={16}
-                          strokeWidth={3}
-                        >
-                          <path d="M20 6 9 17l-5-5" />
-                        </svg>
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
+      {scenarios.length === 0 ? (
+        <div className="first-aid-empty">
+          אין תרחישים עדיין. לחצו על «עריכה» כדי להוסיף תרחיש או לייבא קובץ.
+        </div>
+      ) : (
+        <div
+          className="emergency-list"
+          style={{ '--emergency-columns': columns } as CSSProperties}
+        >
+          {scenarios.map((scenario, index) => (
+            <section
+              key={scenario.id}
+              className={`scenario-card tone-${scenario.tone}${scenario.fullWidth ? ' is-full' : ''}`}
+            >
+              <header className="scenario-head">
+                <span className="scenario-icon">
+                  {TONE_ICONS[scenario.tone]}
+                </span>
+                <div className="scenario-head-text">
+                  <span className="scenario-kicker">תרחיש {index + 1}</span>
+                  <h2 className="scenario-title">{scenario.title}</h2>
                 </div>
-              ) : null}
-            </div>
-          </section>
-        ))}
-      </div>
+                {editMode ? (
+                  <div className="scenario-edit-actions">
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      disabled={index === 0}
+                      onClick={() => moveScenario(index, -1)}
+                      title="הזז קודם"
+                    >
+                      →
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      disabled={index === scenarios.length - 1}
+                      onClick={() => moveScenario(index, 1)}
+                      title="הזז אחר כך"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => openEdit(scenario)}
+                    >
+                      עריכה
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger"
+                      onClick={() => removeScenario(scenario)}
+                    >
+                      מחיקה
+                    </button>
+                  </div>
+                ) : (
+                  <span className="scenario-count">
+                    {scenario.steps.length} שלבים
+                  </span>
+                )}
+              </header>
+
+              <div className="scenario-body">
+                <ol className="scenario-steps">
+                  {scenario.steps.map((step, stepIndex) => (
+                    <li key={stepIndex} className="scenario-step">
+                      <span className="scenario-step-num">{stepIndex + 1}</span>
+                      <span className="scenario-step-text" dir="rtl">
+                        {step}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+
+                {scenario.finally.length > 0 ? (
+                  <div className="scenario-finally">
+                    <span className="scenario-finally-label">בסיום</span>
+                    <ul>
+                      {scenario.finally.map((item, itemIndex) => (
+                        <li key={itemIndex}>
+                          <svg
+                            {...svgProps}
+                            width={16}
+                            height={16}
+                            strokeWidth={3}
+                          >
+                            <path d="M20 6 9 17l-5-5" />
+                          </svg>
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {toastMessage ? <div className="toast">{toastMessage}</div> : null}
+
+      {draft ? (
+        <div className="modal-backdrop" onClick={() => setDraft(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>{draft.id ? 'עריכת תרחיש' : 'תרחיש חדש'}</h3>
+            <form onSubmit={submitDraft}>
+              <div className="field">
+                <label htmlFor="scenario-title">שם התרחיש</label>
+                <input
+                  id="scenario-title"
+                  value={draft.title}
+                  onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                  placeholder="שם התרחיש"
+                  autoFocus
+                  autoComplete="off"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="scenario-tone">סמל וצבע</label>
+                <select
+                  id="scenario-tone"
+                  value={draft.tone}
+                  onChange={(e) =>
+                    setDraft({ ...draft, tone: e.target.value as EmergencyTone })
+                  }
+                >
+                  {(Object.keys(TONE_LABELS) as EmergencyTone[]).map((tone) => (
+                    <option key={tone} value={tone}>
+                      {TONE_LABELS[tone]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="scenario-steps">שלבים (שלב אחד בכל שורה)</label>
+                <textarea
+                  id="scenario-steps"
+                  rows={7}
+                  value={draft.steps}
+                  onChange={(e) => setDraft({ ...draft, steps: e.target.value })}
+                  dir="rtl"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="scenario-finally">
+                  בסיום (שורה לכל פעולה, אפשר להשאיר ריק)
+                </label>
+                <textarea
+                  id="scenario-finally"
+                  rows={3}
+                  value={draft.finally}
+                  onChange={(e) =>
+                    setDraft({ ...draft, finally: e.target.value })
+                  }
+                  dir="rtl"
+                />
+              </div>
+              <label className="scenario-full-toggle">
+                <input
+                  type="checkbox"
+                  checked={draft.fullWidth}
+                  onChange={(e) =>
+                    setDraft({ ...draft, fullWidth: e.target.checked })
+                  }
+                />
+                לרוחב כל הדף
+              </label>
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setDraft(null)}
+                >
+                  ביטול
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ width: 'auto' }}
+                  disabled={!draft.title.trim() || toLines(draft.steps).length === 0}
+                >
+                  שמירה
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </main>
   )
 }

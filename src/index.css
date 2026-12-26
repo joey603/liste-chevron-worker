@@ -479,6 +479,219 @@ button.app-version {
   grid-column: 1 / -1;
 }
 
+.scenario-card.tone-morning,
+.shift-btn.tone-morning {
+  --tone: #d97706;
+  --tone-dark: #92400e;
+  --tone-soft: rgba(217, 119, 6, 0.1);
+}
+
+.scenario-card.tone-afternoon,
+.shift-btn.tone-afternoon {
+  --tone: #ea580c;
+  --tone-dark: #9a3412;
+  --tone-soft: rgba(234, 88, 12, 0.09);
+}
+
+.scenario-card.tone-night,
+.shift-btn.tone-night {
+  --tone: #4338ca;
+  --tone-dark: #312e81;
+  --tone-soft: rgba(67, 56, 202, 0.09);
+}
+
+.scenario-card.tone-supplier {
+  --tone: var(--chevron-blue);
+  --tone-dark: var(--chevron-blue-dark);
+  --tone-soft: rgba(0, 87, 168, 0.08);
+}
+
+.scenario-card.tone-people {
+  --tone: #0f766e;
+  --tone-dark: #134e4a;
+  --tone-soft: rgba(15, 118, 110, 0.09);
+}
+
+.scenario-card.tone-safety {
+  --tone: var(--chevron-red);
+  --tone-dark: var(--chevron-red-dark);
+  --tone-soft: rgba(227, 24, 55, 0.08);
+}
+
+.shift-picker {
+  display: flex;
+  margin-bottom: 10px;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.shift-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 5px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--tone-soft);
+  background: var(--surface, #fff);
+  color: var(--tone-dark);
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.shift-btn:hover {
+  border-color: var(--tone);
+  background: var(--tone-soft);
+}
+
+.shift-btn.is-active {
+  background: var(--tone);
+  border-color: var(--tone);
+  color: #fff;
+  box-shadow: 0 3px 8px var(--tone-soft);
+}
+
+.shift-btn-icon {
+  display: inline-flex;
+}
+
+.shift-btn-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.shift-btn-hours {
+  margin-inline-start: 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.procedure-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.procedure-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-soft);
+  border: 1px solid transparent;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.procedure-item:hover {
+  background: var(--tone-soft);
+  border-color: var(--tone-soft);
+}
+
+.procedure-warning {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 2px solid #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.procedure-warning svg {
+  flex: none;
+}
+
+.procedure-items + .procedure-ongoing {
+  margin-top: 12px;
+}
+
+.procedure-ongoing {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.procedure-ongoing .procedure-item {
+  background: transparent;
+  border: 2px dashed var(--tone);
+}
+
+.procedure-ongoing .procedure-item:hover {
+  background: var(--tone-soft);
+  border-color: var(--tone);
+}
+
+.procedure-ongoing .procedure-item-head {
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+
+.procedure-ongoing .procedure-details {
+  list-style: none;
+  padding: 0;
+  text-align: center;
+}
+
+.procedure-ongoing .procedure-time {
+  background: var(--tone-soft);
+  color: var(--tone-dark);
+}
+
+.procedure-item-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.procedure-time {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: var(--tone);
+  color: #fff;
+}
+
+.procedure-text {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--text);
+  unicode-bidi: isolate;
+}
+
+.procedure-details {
+  margin: 0;
+  padding-inline-start: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--tone-dark);
+}
+
+.procedure-details li::marker {
+  color: var(--tone);
+}
+
 .scenario-head {
   display: flex;
   align-items: center;
@@ -518,6 +731,32 @@ button.app-version {
   font-family: var(--display);
   font-size: 1.35rem;
   color: var(--tone-dark);
+}
+
+.scenario-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
+}
+
+.scenario-edit-actions .btn {
+  width: auto;
+  padding: 4px 10px;
+}
+
+.emergency-panel textarea {
+  font-family: inherit;
+  line-height: 1.5;
+}
+
+.scenario-full-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .scenario-count {
